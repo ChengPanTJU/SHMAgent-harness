@@ -1,0 +1,1256 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#ffffff">
+  <title>SHMAgent Harness · 离线演示</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%23222222'/%3E%3Cpath d='M8 24h5l4-13 6 19 4-10h5' stroke='white' fill='none' stroke-width='2'/%3E%3C/svg%3E">
+  <style>
+
+
+.result-chat-panel { display: flex; flex-direction: column; border: 1px solid #e7e7ee; border-radius: 14px; background: #fbfbfd; height: 100%; min-height: 0; min-width: 0; overflow: hidden; }
+.result-chat-header { display: flex; justify-content: space-between; align-items: flex-start; padding: 20px 18px 10px; }
+.result-chat-header h3 { font-size: 17px; margin: 0 0 6px; }
+.result-chat-header p { font-size: 12px; color: #9999a3; margin: 0; }
+.result-chat-header .icon-button { margin: -6px -5px 0 0; color: #9999a4; }
+.result-chat-context { margin: 0 18px 8px; font-size: 13px; color: #7d7d89; padding-bottom: 12px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.result-chat-messages { flex: 1; min-height: 60px; overflow-y: auto; padding: 5px 18px 15px; scrollbar-width: thin; }
+.result-chat-empty { color: #94949f; padding: 30px 0 20px; font-size: 14px; line-height: 1.9; }
+.result-chat-empty strong { font-size: 16px; font-weight: 500; color: #767681; }
+.result-chat-empty p { margin: 13px 0; }
+.result-chat-message { margin: 17px 0 27px; }
+.result-chat-message.user { margin-left: 22px; padding: 12px 14px; border-radius: 14px; background: #eeeff3; }
+.result-chat-role { color: #9696a1; font-size: 12px; font-weight: 400; display: block; margin-bottom: 9px; }
+.result-chat-text { overflow-wrap: anywhere; }
+.result-chat-message.user .result-chat-text { white-space: pre-wrap; }
+.results-page .result-chat-text.prose { font-size: 16px; line-height: 1.85; }
+.result-chat-text.prose p:last-child { margin-bottom: 0; }
+.result-chat-sources { font-size: 13px; line-height: 1.9; margin-top: 9px; }
+.result-chat-sources ul { padding-left: 18px; }
+.result-chat-sources a { color: var(--accent); }
+.result-chat-limitations { font-size: 12px; color: #97825f; line-height: 1.8; }
+.result-chat-suggestions { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 14px; margin: 6px 0 12px; }
+.result-chat-suggestions button { font-size: 12px; border-radius: 15px; padding: 6px 10px; color: #7d7d88; background: transparent; }
+.result-chat-composer { margin: 0 12px; border: 1px solid #dfdfe6; border-radius: 12px; padding: 10px; background: white; }
+.result-chat-composer textarea { font-size: 16px; border: 0; background: transparent; padding: 4px; resize: none; min-height: 80px; max-height: 200px; box-shadow: none; }
+.result-chat-actions { display: flex; align-items: center; gap: 7px; margin-top: 9px; }
+.result-chat-actions small { margin-right: auto; font-size: 10px; color: #a2a2aa; }
+.result-chat-actions button { font-size: 13px; padding: 7px 10px; }
+.result-chat-composer .form-status { font-size: 12px; margin: 10px 0 0; }
+.result-chat-footer { display: flex; justify-content: space-between; align-items: center; padding: 9px 14px; gap: 6px; }
+.result-chat-footer span { font-size: 10px; color: #a2a2ac; }
+.result-chat-footer button { font-size: 11px; padding: 5px 0; border: 0; background: transparent; color: #92929d; }
+@media (max-width: 1249px) { .result-chat-panel { width: min(800px,100%); margin: 0 auto; } }
+
+.harness-chat { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+.app-header .header-actions { min-width: 0; gap: 10px; }
+.header-actions .model-select { max-width: 220px; min-width: 0; }
+.files-toggle { border: 0; background: transparent; font-size: 13px; padding: 8px; flex-shrink: 0; color: #66666e; }
+.files-toggle[aria-expanded="true"] { background: #f3f3f5; }
+.files-toggle .icon { width: 17px; height: 17px; }
+.file-count { font-size: 11px; background: #eaeaec; color: #777780; min-width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; padding: 0 3px; }
+.workspace:not(.chat-workspace) .files-toggle { display: none; }
+.conversation-files { flex: 0 0 310px; width: 310px; min-height: 0; border-left: 1px solid var(--line); background: #fcfcfd; display: flex; flex-direction: column; }
+.files-heading { display: flex; align-items: flex-start; justify-content: space-between; padding: 24px 20px 17px; }
+.files-heading h2 { font-size: 17px; margin: 0 0 7px; }
+.files-heading p { font-size: 12px; color: var(--muted); margin: 0; }
+.files-heading .icon-button { margin: -5px -8px 0 0; color: #92929a; }
+.files-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px; scrollbar-width: thin; }
+.file-section { padding: 10px 0 24px; }
+.file-section + .file-section { border-top: 1px solid var(--line); padding-top: 22px; }
+.file-section-heading { display: flex; align-items: center; justify-content: space-between; min-height: 30px; }
+.file-section-heading h3 { font-size: 14px; margin: 0; }
+.file-section-heading h3 span { font-size: 12px; font-weight: 400; margin-left: 5px; color: #92929a; }
+.file-section-heading .icon-button { width: 28px; height: 28px; color: #777780; }
+.files-help { color: #97979f; font-size: 11px; margin: 4px 0 13px; line-height: 1.7; }
+.files-empty { color: #a0a0a8; font-size: 12px; line-height: 1.8; margin: 20px 0 6px; }
+.conversation-file { background: white; border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; margin-top: 9px; min-width: 0; }
+.conversation-file-heading { display: flex; align-items: center; gap: 6px; }
+.conversation-file-link { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; font-size: 13px; line-height: 1.6; }
+.conversation-file-link span { overflow-wrap: anywhere; }
+.conversation-file-link .icon { width: 17px; height: 17px; color: #92929a; }
+.delete-upload { color: #9a9aa2; width: 28px; height: 28px; padding: 5px; margin-right: -4px; }
+.delete-upload .icon { width: 16px; height: 16px; }
+.delete-upload:hover:not(:disabled) { color: #b14f4f; background: #f7eaea; }
+.file-size { display: block; color: #92929a; font-size: 11px; margin: 5px 0 7px 25px; }
+.file-path { display: block; white-space: normal; overflow-wrap: anywhere; color: #97979f; font-size: 10px; line-height: 1.6; user-select: text; }
+.files-footer { border-top: 1px solid var(--line); margin: 0; padding: 15px 20px 20px; font-size: 11px; line-height: 1.8; color: #97979f; }
+.files-status { font-size: 12px; line-height: 1.8; color: var(--muted); margin: 10px 20px; }
+.files-status:empty { display: none; }
+.stop-file-upload { align-self: flex-start; font-size: 12px; margin: 0 20px 12px; }
+@media (max-width: 1099px) {
+  .harness-view.files-open .harness-chat { display: none; }
+  .conversation-files { flex: 1; width: 100%; border-left: 0; }
+  .files-scroll { width: min(700px, 100%); margin-inline: auto; }
+}
+@media (max-width: 799px) {
+  .app-header .header-actions { gap: 4px; }
+  .header-actions .model-select { max-width: 115px; }
+  .files-toggle { gap: 5px; padding: 7px; }
+}
+
+
+:root { color-scheme: light; --surface: #fff; --sidebar: #f7f7f8; --ink: #242424; --muted: #77787d; --line: #e9e9ec; --accent: #3d62dc; --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; font-family: var(--font); font-size: 14px; color: var(--ink); background: var(--surface); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100dvh; overflow: hidden; display: flex; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 9px 13px; font-weight: 450; transition: background .15s; }
+button:hover:not(:disabled) { background: #f0f0f2; }
+button:disabled { opacity: .42; cursor: not-allowed; }
+button.primary { background: #252525; color: white; border-color: #252525; }
+button.primary:hover:not(:disabled) { background: #414141; }
+button.text-button { border: 0; color: var(--accent); padding-inline: 0; background: transparent; }
+.icon { width: 20px; height: 20px; flex-shrink: 0; vertical-align: middle; }
+[data-icon] { display: inline-flex; }
+.icon-button { border: 0; background: transparent; width: 34px; height: 34px; padding: 7px; flex-shrink: 0; border-radius: 7px; }
+a { color: inherit; text-decoration: none; }
+a:hover { text-decoration: underline; }
+input, textarea, select { width: 100%; border: 1px solid #dedee2; border-radius: 8px; background: white; padding: 10px 12px; outline: none; line-height: 1.5; }
+input::placeholder, textarea::placeholder { color: #9a9a9f; }
+input:focus, textarea:focus, select:focus { border-color: #8a8a94; box-shadow: 0 0 0 2px #eeeef1; }
+textarea { resize: vertical; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+h1,h2,h3,p { margin-top: 0; }
+h1 { font-size: 27px; font-weight: 600; letter-spacing: -.6px; }
+h2 { font-size: 19px; font-weight: 550; }
+h3 { font-size: 15px; font-weight: 600; }
+.subtle, .section-help { color: var(--muted); font-size: 12px; line-height: 1.7; }
+.error { color: #ae3434 !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.skip-link { position: fixed; top: -60px; z-index: 100; background: white; padding: 12px; }
+.skip-link:focus { top: 8px; }
+.sidebar { font-size: 16px; width: 244px; flex: 0 0 244px; background: var(--sidebar); display: flex; flex-direction: column; padding: 25px 16px 14px; border-right: 1px solid #efeff1; transition: margin .18s; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; margin-bottom: 30px; font-size: 18px; font-weight: 650; }
+.brand:hover { text-decoration: none; }
+.brand-mark { height: 46px; width: 46px; flex-shrink: 0; background: #272729; color: #fff; border-radius: 12px; display: grid; place-items: center; }
+.brand-mark .icon { width: 31px; height: 31px; }
+.brand-name { line-height: 1.4; white-space: nowrap; }
+.brand-caption { font-size: 16px; font-weight: 500; display: block; color: #626268; margin-top: 2px; }
+.new-chat { font-size: 16px; width: 100%; justify-content: flex-start; background: #eaeaec; border: 0; border-radius: 9px; height: 42px; padding-left: 11px; }
+.shortcut { margin-left: auto; color: #939399; }
+.primary-nav { margin-top: 14px; }
+.primary-nav button { font-size: 16px; width: 100%; justify-content: flex-start; gap: 11px; border: 0; background: transparent; margin: 2px 0; padding: 11px 12px; color: #59595f; }
+.primary-nav button.active { background: #e9e9ed; color: #252528; font-weight: 550; }
+.nav-caption { color: #929298; font-size: 13px; margin: 23px 12px 8px; }
+.history-heading { display: flex; align-items: center; justify-content: space-between; margin: 29px 5px 8px 12px; color: #929298; font-size: 13px; }
+.history-heading .icon { width: 15px; height: 15px; }
+.session-list { overflow-y: auto; flex: 1; min-height: 60px; scrollbar-width: thin; }
+.session-link { display: block; flex: 1; min-width: 0; text-align: left; border: 0; background: transparent; font-size: 14px; padding: 10px 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-radius: 7px; color: #626268; }
+.sidebar-empty { font-size: 14px; color: #a0a0a5; padding: 8px 12px; }
+.sidebar-bottom { padding-top: 16px; margin-top: 14px; border-top: 1px solid #e8e8eb; }
+.sidebar-bottom button { width: 100%; justify-content: flex-start; border: 0; background: transparent; text-align: left; gap: 11px; font-size: 15px; }
+.sidebar-bottom small { display: block; color: #96969c; font-size: 12px; margin-top: 3px; }
+.settings-mark { background: #e7e7e9; border-radius: 8px; padding: 7px; }
+.local-label { display: flex; align-items: center; gap: 6px; padding: 12px 13px 0; font-size: 12px; color: #99999f; }
+.local-label i { width: 5px; height: 5px; border-radius: 50%; background: #7c9c88; }
+.workspace { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100dvh; outline: none; }
+.app-header { height: 65px; flex-shrink: 0; padding: 0 26px 0 19px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.app-header > div { display: flex; align-items: center; gap: 14px; font-size: 14px; }
+#viewTitle { font-weight: 550; }
+.header-divider { color: #dedee1; }
+.header-note { color: #9b9ba1; font-size: 12px; }
+.model-select { border: 0; color: #76767c; background: transparent; padding: 8px; font-size: 12px; max-width: 45%; }
+#modelLabel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.model-chevron { color: #aaa; margin-left: 4px; }
+.harness-view { display: flex; flex: 1; min-height: 0; }
+.harness-scroll { overflow-y: auto; flex: 1; min-height: 0; padding: 20px 30px 0; scroll-behavior: smooth; }
+.welcome { text-align: center; max-width: 770px; margin: clamp(70px, 14vh, 170px) auto 40px; }
+.welcome-mark { display: grid; place-items: center; margin: 0 auto 22px; color: #4c4c52; }
+.welcome-mark .icon { height: 36px; width: 36px; stroke-width: 1.4; }
+.welcome h1 { font-size: 29px; font-weight: 550; letter-spacing: -.7px; margin-bottom: 14px; }
+.welcome > p { color: #929298; font-size: 13px; }
+.suggestions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 31px; }
+.suggestions button { border-radius: 20px; font-size: 12px; color: #6e6e75; padding: 9px 14px; gap: 8px; }
+.suggestions .icon { width: 16px; height: 16px; color: #92929a; }
+.chat-messages { max-width: 760px; margin: 0 auto; }
+.chat-message { display: flex; margin: 15px 0 26px; min-width: 0; }
+.chat-message.user { justify-content: flex-end; }
+.chat-message.user .message-content { background: #f1f1f3; border-radius: 20px; padding: 12px 18px; white-space: pre-wrap; max-width: 86%; }
+.chat-message.assistant .message-content { padding: 4px 0; width: 100%; }
+.chat-message.status-message { color: #8f6666; font-size: 12px; }
+.prose { font-size: 14px; line-height: 1.85; overflow-wrap: anywhere; }
+.prose p { margin: 0 0 12px; }
+.prose h2,.prose h3,.prose h4 { margin: 22px 0 12px; }
+.prose a { color: var(--accent); }
+.prose code { background: #f2f2f4; padding: 2px 5px; border-radius: 4px; font-size: 12px; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f7f7f8; padding: 15px; border-radius: 9px; font-size: 11px; line-height: 1.7; overflow: auto; }
+.prose pre { white-space: pre; max-width: 100%; }
+.prose pre code { padding: 0; background: transparent; }
+.prose blockquote { border-left: 3px solid #ddd; padding-left: 15px; margin-left: 0; color: #777; }
+.chat-messages .prose { font-size: 16px; }
+.chat-messages .prose h2 { font-size: 21px; }
+.chat-messages .prose h3 { font-size: 18px; }
+.chat-messages .prose h4 { font-size: 16px; }
+.chat-messages .prose code, .chat-messages .prose pre, .chat-messages .prose table { font-size: 14px; }
+.activity { font-size: 12px; color: #888890; margin: 12px 0; }
+.activity-log { border-left: 2px solid #e8e8ed; padding: 4px 0 4px 17px; margin: 4px 0 18px 3px; }
+.activity-text { color: #63636d; margin: 8px 0 18px; }
+.activity-text:last-child { margin-bottom: 4px; }
+.activity-step { font-size: 13px; line-height: 1.8; margin: 5px 0; color: #878790; }
+summary { cursor: pointer; color: #777780; font-size: 12px; padding: 9px 0; }
+.composer-dock { width: min(820px, 100%); margin: 0 auto; padding: 14px 30px 18px; }
+.chat-composer { border: 1px solid #e4e4e7; border-radius: 22px; padding: 14px 15px 11px; background: #fbfbfc; box-shadow: 0 3px 12px #00000004; }
+.chat-composer:focus-within { border-color: #c4c4cc; }
+.chat-composer textarea { padding: 4px 5px; border: 0; background: transparent; box-shadow: none; resize: none; min-height: 60px; max-height: 220px; font-size: 16px; line-height: 1.6; }
+.composer-toolbar { display: flex; align-items: center; gap: 4px; margin-top: 5px; }
+.composer-context { font-size: 11px; color: #a0a0a5; margin-left: 4px; }
+.reasoning-select { width: auto; max-width: 145px; border: 1px solid #e4e4e9; border-radius: 18px; padding: 6px 9px; background: transparent; font-size: 12px; color: #777780; cursor: pointer; }
+.reasoning-select.configured { color: #3857ac; border-color: #d1dbf3; background: #f1f5ff; }
+.reasoning-settings { border-top: 1px solid var(--line); margin-top: 23px; padding-top: 22px; }
+.reasoning-settings h3 { margin-bottom: 17px; }
+.reasoning-settings .subtle { margin: 9px 0; }
+.reasoning-settings summary { padding-top: 0; }
+dialog { max-height: calc(100dvh - 40px); overflow-y: auto; }
+.send-button { margin-left: auto; border-radius: 50%; border: 0; width: 34px; height: 34px; padding: 8px; color: white; background: #2c2c2e; }
+.send-button:hover:not(:disabled) { background: #4a4a4d; }
+.composer-hint { text-align: center; font-size: 10px; color: #a9a9af; margin: 10px 0 0; }
+.composer-hint span { margin-left: 18px; }
+.composer-status { font-size: 11px; line-height: 1.6; color: #8c8c93; margin: 8px 7px 0; }
+.composer-status:empty { display: none; }
+.chat-files { display: flex; gap: 6px; overflow-x: auto; padding: 0 0 10px; }
+.file-chip { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; font-size: 11px; white-space: nowrap; max-width: 250px; }
+.file-chip span { overflow: hidden; text-overflow: ellipsis; }
+.file-chip .icon { width: 15px; height: 15px; }
+.sidebar-collapsed .sidebar { margin-left: -244px; }
+.sidebar-backdrop { display: none; }
+dialog { border: 1px solid var(--line); border-radius: 16px; width: min(460px, calc(100vw - 32px)); padding: 26px; box-shadow: 0 24px 90px #0002; }
+dialog::backdrop { background: #0005; }
+.dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 23px; }
+.dialog-heading h2 { margin-bottom: 8px; }
+.dialog-heading p { color: var(--muted); font-size: 12px; }
+dialog .field { margin-bottom: 18px; }
+dialog footer { display: flex; justify-content: flex-end; margin-top: 25px; }
+@media (min-height: 1000px) { .composer-dock { padding-bottom: 35px; } }
+@media (max-width: 1000px) { .sidebar { width: 220px; flex-basis: 220px; } .sidebar-collapsed .sidebar { margin-left: -220px; } .welcome h1 { font-size: 25px; } }
+@media (max-width: 799px) { .sidebar { position: fixed; z-index: 30; height: 100dvh; width: 244px; transform: translateX(-100%); margin: 0 !important; transition: transform .2s; } .sidebar-open .sidebar { transform: translateX(0); } .sidebar-open .sidebar-backdrop { display: block; position: fixed; inset: 0; border: 0; border-radius: 0; background: #0004; z-index: 25; } .app-header { height: 57px; padding: 0 14px; } .header-divider,.header-note { display: none; } .harness-scroll { padding: 15px 20px 0; } .welcome { margin-top: 15vh; } .welcome h1 { font-size: 24px; } .welcome > p { max-width: 260px; margin-inline: auto; line-height: 1.8; } .suggestions { gap: 8px; margin-top: 25px; } .suggestions button { font-size: 11px; padding: 8px 10px; } .composer-dock { padding: 12px 16px 15px; } .composer-hint span { display: none; } .chat-message.user .message-content { max-width: 94%; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
+
+/* Conversation actions and uploaded files. */
+.session-row { display: flex; align-items: center; border-radius: 8px; padding-right: 3px; }
+.session-row:hover, .session-row:focus-within { background: #eeeef1; }
+.session-row.selected { background: #e9e9ed; }
+.session-row .delete-session { width: 29px; height: 29px; color: #9999a1; opacity: 0; }
+.session-row:hover .delete-session, .session-row:focus-within .delete-session { opacity: 1; }
+.delete-session:hover:not(:disabled) { color: #b14f4f; background: #f7eaea; }
+.delete-session .icon { width: 16px; height: 16px; }
+.path-button { font-size: 12px; border: 0; background: transparent; color: #85858e; padding: 7px; }
+@media (hover: none) { .session-row .delete-session { opacity: 1; } }
+
+.conversation-file-link.with-preview { display:grid; grid-template-columns:18px auto; width:100%; }
+.with-preview img.chart-preview {grid-column:1 / -1; width:100%; height:auto; margin:6px 0 2px;}
+#guide {max-width:min(510px,94vw); margin:auto; border:1px solid #dfe7e6; border-radius:20px; padding:28px; font-size:14px; line-height:1.7; color:#253333;}
+#guide h2 {font-size:22px;}
+#guide p{margin:14px 0}
+#guide button {border:0;color:white;background:#126a62;padding:10px 18px;border-radius:22px;}
+#guide::backdrop {background:#10252266;}
+
+:root{--muted:#52636b;}
+.brand-mark,.send-button:not(:disabled),.send-button:hover:not(:disabled){background:#0e7068;color:white;}
+.sidebar{background:#f4f7f7;}
+.primary-nav .active,.session-row.selected,.chat-message.user .message-content{background:#e0f2ee;color:#104b45;}
+.suggestions button:hover,.new-chat:hover{border-color:#168175;background:#eff9f7;color:#09574d;}
+.welcome-mark,.suggestions .icon,.activity summary,.prose strong,.local-label,.offline,.conversation-file-link {color:#096e64;}
+#harnessWelcome p{overflow-wrap:anywhere;}
+.offline{font-size:12px;}
+.files-help,.files-empty,.files-footer,.file-size,.file-path,.welcome p,.composer-hint,.sidebar-empty,.header-note,.model-select,.history-heading{color:#647278;}
+.chat-composer:focus-within{border-color:#41a596;box-shadow:0 0 0 3px #0e706810;}
+#harnessInput:focus{outline:none;}
+.prose h4{font-size:20px;color:#163f3b;margin:0 0 10px;}
+.file-path{display:none;}
+.file-size{margin-bottom:0;}
+.session-row.selected .session-title{color:#0a5f55}
+#viewTitle{font-weight:600;}
+@media(max-width:799px){.offline,.header-note,.header-divider{display:none;} .prose h4{font-size:18px;}}
+
+</style>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">跳到主内容</a>
+  <button id="sidebarBackdrop" class="sidebar-backdrop" aria-label="关闭导航"></button>
+  <aside class="sidebar" aria-label="主导航">
+    <a class="brand" href="#harness" aria-label="SHMAgent Harness · 离线演示"><span class="brand-mark" data-icon="pulse" aria-hidden="true"></span><span class="brand-name">SHMAgent<span class="brand-caption">Harness</span></span></a>
+    <button id="newChat" class="new-chat"><span data-icon="plus"></span>新建对话<span class="shortcut">＋</span></button>
+    <nav class="primary-nav"><button data-nav="harness" class="active"><span data-icon="chat"></span><span>数据分析</span></button></nav>
+    <div class="history-heading"><span>最近对话</span><button id="refreshSessions" class="icon-button" aria-label="刷新会话列表" title="刷新会话列表"><span data-icon="refresh"></span></button></div>
+    <div id="sessionList" class="session-list"><p class="sidebar-empty">正在读取会话…</p></div>
+    <div class="sidebar-bottom"><span class="local-label"><i></i>离线演示 · 会话仅在本页保留</span></div>
+  </aside>
+  <main id="workspace" class="workspace chat-workspace" tabindex="-1">
+    <header class="app-header"><div><button id="sidebarToggle" class="icon-button" aria-label="切换侧边栏" title="切换侧边栏"><span data-icon="menu"></span></button><span id="viewTitle">数据工作台</span><span class="header-divider">/</span><span class="header-note">本地计算</span></div><div class="header-actions"><button class="model-select" id="about" type="button">演示说明</button><button id="toggleFiles" class="files-toggle" aria-label="查看对话文件" aria-controls="conversationFiles" aria-expanded="false"><span data-icon="file"></span><span>文件</span><span id="fileCount" class="file-count">0</span></button></div></header>
+    <section id="harnessView" data-view="harness" class="harness-view" aria-label="Harness 对话">
+      <div class="harness-chat">
+      <div id="harnessScroll" class="harness-scroll">
+        <div id="harnessWelcome" class="welcome"><div class="welcome-mark" data-icon="pulse"></div><h1>这段监测数据有什么变化？</h1><p>内置 24 小时模拟读数，可直接从下方选择问题。</p>
+          <div class="suggestions"><button data-question="检查数据质量，列出缺失的位置。"><span data-icon="file"></span>检查数据质量</button><button data-question="绘制趋势图，并说明峰值出现的时间。"><span data-icon="chart"></span>绘制趋势图</button><button data-question="找出异常变化，列出依据和需要复核的地方。"><span data-icon="pulse"></span>分析异常变化</button></div>
+        </div>
+        <div id="harnessMessages" class="chat-messages" role="log" aria-live="polite" aria-relevant="additions text"></div>
+      </div>
+      <div class="composer-dock">
+        <form id="harnessForm" class="chat-composer">
+          <label class="sr-only" for="harnessInput">分析问题</label>
+          <textarea id="harnessInput" rows="2" placeholder="输入“缺失”“趋势”或“异常”，也可添加 CSV…" autocomplete="off"></textarea>
+          <div class="composer-toolbar">
+            <input id="uploadData" type="file" accept=".csv,text/csv" multiple hidden aria-label="上传数据文件">
+            <button type="button" id="uploadDataButton" class="icon-button" aria-label="上传数据文件" title="在本机打开 CSV（最多 256 KiB）"><span data-icon="upload"></span></button>
+            <button type="button" id="sample" class="path-button">下载样例</button>
+            <span class="offline">离线计算</span>
+            <button id="sendHarness" type="submit" class="send-button" aria-label="发送消息" title="发送消息"><span data-icon="arrow"></span></button>
+            <button id="stopHarness" type="button" class="send-button" aria-label="停止回答" hidden><span data-icon="stop"></span></button>
+          </div>
+        </form>
+        <p id="harnessStatus" role="status" class="composer-status"></p><p class="composer-hint">Enter 发送 · Shift + Enter 换行 <span>本地规则计算 · 无模型调用</span></p>
+      </div>
+      </div>
+      <aside id="conversationFiles" class="conversation-files" aria-labelledby="filesTitle" hidden>
+        <header class="files-heading"><div><h2 id="filesTitle">对话文件</h2><p>当前对话的输入与结果</p></div><button id="closeFiles" class="icon-button" aria-label="关闭文件栏" title="返回对话"><span data-icon="close"></span></button></header>
+        <div class="files-scroll">
+          <section class="file-section" aria-labelledby="uploadsTitle"><div class="file-section-heading"><h3 id="uploadsTitle">本地数据 <span id="uploadCount">0</span></h3><button id="panelUploadButton" class="icon-button" aria-label="添加上传文件" title="上传数据文件"><span data-icon="plus"></span></button></div><p class="files-help">列名为 time,value。优先分析最近添加的 CSV。</p><div id="harnessUploads" class="conversation-file-list" hidden></div><p id="uploadsEmpty" class="files-empty">当前使用内置模拟样例</p></section>
+          <section class="file-section" aria-labelledby="artifactsTitle"><div class="file-section-heading"><h3 id="artifactsTitle">生成结果 <span id="artifactCount">0</span></h3></div><p class="files-help">点击文件名或图表下载。</p><div id="harnessFiles" class="conversation-file-list" hidden></div><p id="artifactsEmpty" class="files-empty">分析生成的图表和复核清单会显示在这里</p></section>
+        </div>
+        <p id="filesStatus" role="status" class="files-status"></p><button id="stopFileUpload" class="stop-file-upload" hidden>停止上传</button><p class="files-footer">文件只在本页处理，刷新即清空。</p>
+      </aside>
+    </section>
+    </main>
+<dialog id="guide"><h2>SHMAgent Harness</h2>
+<p>本页使用原项目的对话、历史、文件与分析进度界面。演示适配器在你的浏览器里计算统计量，不调用大模型或远程服务。</p>
+<p>先点「分析异常变化」并发送，再问「趋势」或「缺失」。在文件栏可下载自动生成的复核清单与图表。</p>
+<p>支持 UTF-8 双列 CSV，首行为 time,value。时间列须唯一且非空，数值列可留空，按文件中的行顺序绘图。最多 1,000 行、256 KiB。建议使用合成数据。</p>
+<p>关闭或刷新会清空本页临时会话和文件。异常标记只用于筛查，不推断结构安全。</p>
+<form method="dialog"><button>开始体验</button></form></dialog><script>
+(()=>{
+"use strict";
+const modules=Object.create(null),cache=Object.create(null);
+function require(id){return cache[id]??=modules[id](require)}
+modules["shared/dom.js"]=function(require){
+function el(selector, root = document) {
+    const value = root.querySelector(selector);
+    if (!value) throw new Error(`Missing element: ${selector}`);
+    return value;
+}
+function escape(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (c)=>({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[c]);
+}
+const paths = {
+    chat: '<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6A8.4 8.4 0 0 1 12.5 3H13a8.5 8.5 0 0 1 8 8z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    trash: '<path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/>',
+    upload: '<path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6"/>',
+    arrow: '<path d="M12 19V5m-6 6 6-6 6 6"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
+    chart: '<path d="M4 4v16h16M7 14l4-4 4 3 5-7"/>',
+    pulse: '<path d="M2 12h5l3-8 4 16 3-8h5"/>',
+    history: '<path d="M3 11a9 9 0 1 1 2.6 7.4M3 4v7h7m2-4v5l3 2"/>',
+    settings: '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="var(--surface)"/><circle cx="15" cy="17" r="3" fill="var(--surface)"/>',
+    menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    close: '<path d="m6 6 12 12M6 18 18 6"/>',
+    file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h6"/>',
+    refresh: '<path d="M20 7v5h-5M4 17v-5h5M6 6a8 8 0 0 1 14 6M4 12a8 8 0 0 0 14 6"/>',
+    chevron: '<path d="m9 5 7 7-7 7"/>',
+    check: '<path d="m5 12 4 4L19 6"/>',
+    copy: '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>'
+};
+function icon(name) {
+    return `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.file}</svg>`;
+}
+function errorText(error) {
+    return error instanceof Error ? error.message : String(error);
+}
+function autoSize(input) {
+    input.style.height = "auto";
+    input.style.height = `${Math.min(input.scrollHeight, 220)}px`;
+}
+function notice(target, text, error = false) {
+    target.textContent = text;
+    target.classList.toggle("error", error);
+}
+function download(name, text) {
+    const url = URL.createObjectURL(new Blob([
+        text
+    ], {
+        type: "text/plain;charset=utf-8"
+    }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url), 1000);
+}
+
+return {el,escape,icon,errorText,autoSize,notice,download};
+};
+modules["shared/markdown.js"]=function(require){
+const { escape }=require("shared/dom.js");
+
+function inline(text) {
+    return escape(text).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+}
+function markdown(text) {
+    const lines = text.split(/\r?\n/), html = [];
+    for(let i = 0; i < lines.length; i++){
+        const line = lines[i];
+        if (line.startsWith("```")) {
+            const code = [];
+            while(++i < lines.length && !lines[i].startsWith("```"))code.push(lines[i]);
+            html.push(`<pre><code>${escape(code.join("\n"))}</code></pre>`);
+        } else if (/^\s*\|/.test(line) && /^\s*\|?\s*:?-{3}/.test(lines[i + 1] || "")) {
+            const cells = (row)=>row.trim().replace(/^\||\|$/g, "").split("|");
+            const head = cells(line).map((c)=>`<th>${inline(c.trim())}</th>`).join("");
+            const rows = [];
+            i++;
+            while(i + 1 < lines.length && /^\s*\|/.test(lines[i + 1]))rows.push(`<tr>${cells(lines[++i]).map((c)=>`<td>${inline(c.trim())}</td>`).join("")}</tr>`);
+            html.push(`<div class="table-scroll"><table><thead><tr>${head}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`);
+        } else if (/^#{1,6}\s/.test(line)) {
+            const level = Math.min(line.match(/^#+/)[0].length + 1, 6);
+            html.push(`<h${level}>${inline(line.replace(/^#+\s/, ""))}</h${level}>`);
+        } else if (/^\s*([-*]|\d+\.)\s/.test(line)) {
+            const ordered = /^\s*\d/.test(line), items = [
+                line
+            ];
+            while(i + 1 < lines.length && /^\s*([-*]|\d+\.)\s/.test(lines[i + 1]))items.push(lines[++i]);
+            const tag = ordered ? "ol" : "ul";
+            html.push(`<${tag}>${items.map((item)=>`<li>${inline(item.replace(/^\s*([-*]|\d+\.)\s/, ""))}</li>`).join("")}</${tag}>`);
+        } else if (line.startsWith("> ")) html.push(`<blockquote>${inline(line.slice(2))}</blockquote>`);
+        else if (line.trim()) html.push(`<p>${inline(line)}</p>`);
+    }
+    return html.join("");
+}
+
+return {markdown};
+};
+modules["analysis_chat.js"]=function(require){
+const sessions = new Map();
+let active = "", counter = 0;
+const sampleCSV = "time,value\n" + [
+    1.23,
+    1.27,
+    1.21,
+    1.13,
+    1.14,
+    1.2,
+    null,
+    1.31,
+    1.38,
+    1.49,
+    1.52,
+    1.56,
+    1.55,
+    1.54,
+    1.61,
+    7.15,
+    1.48,
+    1.45,
+    1.41,
+    1.35,
+    1.3,
+    1.28,
+    1.25,
+    1.21
+].map((n, i)=>String(i).padStart(2, "0") + ":00," + (n ?? "")).join("\n") + "\n";
+function parseCSV(raw) {
+    const lines = raw.replace(/^\uFEFF/, "").trimEnd().split(/\r?\n/);
+    if (lines.shift()?.trim().toLowerCase() !== "time,value") throw Error("需要两列，首行请写 time,value。可先下载样例。");
+    if (lines.length < 1 || lines.length > 1000) throw Error("请提供 1 至 1,000 行记录。");
+    const seen = new Set();
+    const points = lines.map((line, i)=>{
+        const columns = line.split(",").map((v)=>v.trim()), [time, value] = columns;
+        const err = "第 " + (i + 2) + " 行";
+        if (columns.length !== 2 || !/^[a-zA-Z0-9][a-zA-Z0-9_: ./-]{0,31}$/.test(time)) throw Error(err + "需要时间标签和数值，时间请使用 08:00 等格式。");
+        if (seen.has(time)) throw Error(err + "的时间标签重复，请先区分同一时间的读数。");
+        seen.add(time);
+        if (!value) return {
+            time,
+            value: null
+        };
+        if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?$/.test(value) || !Number.isFinite(+value) || Math.abs(+value) > 1e12) throw Error(err + "需要有限数值（绝对值不超过 10¹²），缺失可留空。");
+        return {
+            time,
+            value: +value
+        };
+    });
+    if (!points.some((p)=>p.value !== null)) throw Error("数值列全部缺失，请至少保留一个有效读数。");
+    return points;
+}
+function newAnalysisSession() {
+    active = "session-" + ++counter;
+    sessions.set(active, {
+        id: active,
+        messages: [],
+        uploads: [],
+        artifacts: [],
+        rows: new Map()
+    });
+    return active;
+}
+newAnalysisSession();
+const currentAnalysisSession = ()=>active;
+function session(id = active) {
+    const obj = sessions.get(id);
+    if (!obj) throw Error("对话不存在。");
+    return obj;
+}
+function selectAnalysisSession(id) {
+    active = session(id).id;
+}
+async function listAnalysisSessions() {
+    return [
+        ...sessions.values()
+    ].reverse().filter((s)=>s.messages.length || s.uploads.length).map((s)=>({
+            session_id: s.id,
+            latest_request: s.messages.filter((m)=>m.role === "user").pop()?.text || s.uploads[0]?.name || "未命名",
+            status: s.status || "completed"
+        }));
+}
+async function loadAnalysisSession() {
+    const s = session();
+    return {
+        messages: s.messages.slice(),
+        uploads: s.uploads.slice(),
+        artifacts: s.artifacts.slice(),
+        status: s.status
+    };
+}
+async function deleteAnalysisSession(id) {
+    const s = session(id);
+    for (const f of [
+        ...s.uploads,
+        ...s.artifacts
+    ])URL.revokeObjectURL(f.path);
+    sessions.delete(id);
+}
+function resource(name, data, media_type) {
+    const blob = new Blob([
+        data
+    ], {
+        type: media_type
+    });
+    return {
+        name,
+        size: blob.size,
+        media_type,
+        path: URL.createObjectURL(blob)
+    };
+}
+async function uploadAnalysisFile(id, file, signal) {
+    const s = session(id);
+    if (s.rows.has(file.name)) throw Error("已有同名数据。请先删除旧文件或给新文件改名。");
+    if (!/\.csv$/i.test(file.name) || file.size > 256 * 1024) throw Error("请使用不超过 256 KiB 的 CSV。");
+    const raw = new TextDecoder("utf-8", {
+        fatal: true
+    }).decode(await file.arrayBuffer());
+    signal.throwIfAborted();
+    const rows = parseCSV(raw), uploaded = resource(file.name, raw, "text/csv;charset=utf-8");
+    s.rows.set(file.name, rows);
+    s.uploads.push(uploaded);
+    return uploaded;
+}
+async function deleteAnalysisFile(id, name) {
+    const s = session(id), i = s.uploads.findIndex((t)=>t.name === name);
+    if (i < 0) throw Error("文件已移除。");
+    URL.revokeObjectURL(s.uploads[i].path);
+    s.uploads.splice(i, 1);
+    s.rows.delete(name);
+}
+function percentile(sorted, p) {
+    const idx = (sorted.length - 1) * p, i = Math.floor(idx);
+    return sorted[i] + (idx - i) * ((sorted[i + 1] ?? sorted[i]) - sorted[i]);
+}
+function fmt(v) {
+    return Number(v.toPrecision(5)).toString();
+}
+function summarize(rows) {
+    const valid = rows.filter((t)=>t.value !== null);
+    const sorted = valid.map((t)=>t.value).sort((a, b)=>a - b);
+    const q1 = percentile(sorted, .25), q3 = percentile(sorted, .75);
+    const low = q1 - 1.5 * (q3 - q1), high = q3 + 1.5 * (q3 - q1);
+    const peak = valid.reduce((a, b)=>a.value >= b.value ? a : b);
+    const missing = rows.filter((p)=>p.value === null);
+    const enough = valid.length >= 4;
+    const flagged = enough ? valid.filter((t)=>t.value < low || t.value > high) : [];
+    return {
+        valid,
+        peak,
+        sorted,
+        median: percentile(sorted, .5),
+        missing,
+        flagged,
+        low,
+        high,
+        enough
+    };
+}
+function chart(rows, flags) {
+    const { sorted } = summarize(rows), min = sorted[0], max = sorted[sorted.length - 1];
+    const x = (i)=>rows.length === 1 ? 376 : 60 + 626 * i / (rows.length - 1);
+    const y = (v)=>max === min ? 149 : 248 - 198 * (v - min) / (max - min);
+    const out = [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 304" width="740" height="304" role="img" aria-label="读数趋势，橙色为待复核点，缺失处断开"><rect width="740" height="304" fill="#fafcfc" rx="10"/><g font-family="sans-serif" font-size="13" fill="#36525a"><text x="18" y="25">读数趋势</text><text x="700" y="25" text-anchor="end" fill="#ad4c15">橙色标出待复核值 · 缺失处断开</text>'
+    ];
+    for(let i = 0; i <= (min === max ? 0 : 3); i++){
+        const v = min + i * (max - min) / 3;
+        out.push('<path d="M60 ' + y(v) + 'h626" stroke="#d5e0e0"/><text x="54" y="' + (y(v) + 4) + '" text-anchor="end">' + fmt(v) + '</text>');
+    }
+    rows.forEach(({ value, time }, i)=>{
+        const prev = rows[i - 1]?.value;
+        if (value === null) out.push('<path d="M' + x(i) + ' 50V248" stroke="#98a9b2" stroke-dasharray="3 5"/>');
+        else {
+            if (prev != null) out.push('<path d="M' + x(i - 1) + ' ' + y(prev) + 'L' + x(i) + ' ' + y(value) + '" fill="none" stroke="#007a70" stroke-width="2"/>');
+            const flag = flags.has(time);
+            out.push('<circle cx="' + x(i) + '" cy="' + y(value) + '" r="' + (flag ? 5 : rows.length < 80 ? 3 : 1.3) + '" fill="' + (flag ? "#de6018" : "#007a70") + '"><title>' + time + ' · ' + fmt(value) + '</title></circle>');
+        }
+        if (i === 0 || i === rows.length - 1) out.push('<text x="' + x(i) + '" y="282" text-anchor="' + (i ? "end" : "start") + '">' + time + '</text>');
+    });
+    return out.join("") + "</g></svg>";
+}
+function positions(values) {
+    return values.slice(0, 5).map((p)=>p.time).join("、") + (values.length > 5 ? " 等" : "");
+}
+async function runGeneralAnalysis(text, _model, signal, emit) {
+    const s = session(), activity = [];
+    const file = s.uploads.at(-1);
+    const rows = file ? s.rows.get(file.name) : parseCSV(sampleCSV);
+    const serial = 1 + s.messages.filter((m)=>m.role === "assistant").length;
+    const origin = file ? "本地文件 " + file.name.replace(/[^A-Za-z0-9一-龥_. -]/g, "·") : "内置模拟样例";
+    s.messages.push({
+        role: "user",
+        text
+    });
+    async function step(event) {
+        signal.throwIfAborted();
+        emit(event);
+        activity.push(event);
+        await new Promise((ok)=>setTimeout(ok, 120));
+        signal.throwIfAborted();
+    }
+    try {
+        await step({
+            phase: "tool",
+            status: "started",
+            tool: "数据质量检查"
+        });
+        const stats = summarize(rows);
+        const { valid, peak, median, missing, flagged, low, high, enough } = stats;
+        const flags = new Set(flagged.map((p)=>p.time));
+        await step({
+            phase: "tool",
+            status: "completed",
+            tool: "数据质量检查"
+        });
+        await step({
+            phase: "tool",
+            status: "started",
+            tool: "趋势与四分位距计算"
+        });
+        const quality = /质量|缺失|缺测|空值|missing|quality/i.test(text);
+        const trend = /峰|趋势|图|trend|peak/i.test(text);
+        const anomaly = /异常|离群|复核|outlier/i.test(text);
+        const message = [
+            "## " + (quality ? "数据质量检查" : trend ? "趋势与峰值" : anomaly ? "异常变化筛查" : "监测数据概览"),
+            origin + " · " + rows.length + " 条记录，" + valid.length + " 条有效。"
+        ];
+        const checks = [
+            "**缺失读数**　" + missing.length + " 条" + (missing.length ? "，出现在 " + positions(missing) : "") + "。有效率 " + (100 * valid.length / rows.length).toFixed(1) + "%。",
+            "**峰值**　" + peak.time + " 的读数为 " + fmt(peak.value) + "，有效读数中位数为 " + fmt(median) + "。",
+            enough ? "**待复核**　" + flagged.length + " 条" + (flagged.length ? "，标记时间为 " + positions(flagged) : "") + "。按 1.5 倍四分位距计算，参考区间为 [" + fmt(low) + ", " + fmt(high) + "]。" : "**样本量**　有效读数不足 4 条，跳过四分位距筛查。"
+        ];
+        const order = quality ? [
+            0,
+            1,
+            2
+        ] : trend ? [
+            1,
+            2,
+            0
+        ] : [
+            2,
+            1,
+            0
+        ];
+        message.push(...order.map((i)=>checks[i]), missing.length || flagged.length ? "建议核对原始采集记录和相邻时刻读数。图表保留缺口，未插值。" : "请结合采样频率与工况复核读数。");
+        const table = [
+            "time,value,flag",
+            ...rows.map((p)=>[
+                    p.time,
+                    p.value ?? "",
+                    p.value === null ? "missing" : flags.has(p.time) ? "review" : enough ? "in_range" : "unchecked"
+                ].join(","))
+        ].join("\r\n") + "\r\n";
+        const svg = chart(rows, flags);
+        await step({
+            phase: "tool",
+            status: "completed",
+            tool: "趋势与四分位距计算"
+        });
+        if (valid.length + missing.length !== rows.length || flags.size !== flagged.length) throw Error("清单与输入数量不一致。");
+        await step({
+            phase: "review",
+            status: "accepted"
+        });
+        const prefix = String(serial).padStart(2, "0") + "-";
+        s.artifacts.unshift(resource(prefix + "trend.svg", svg, "image/svg+xml"), resource(prefix + "review.csv", table, "text/csv;charset=utf-8"));
+        const output = message.join("\n\n") + "\n\n本轮图表和复核清单已放入「文件」。";
+        s.messages.push({
+            role: "assistant",
+            text: output,
+            activity,
+            status: "completed"
+        });
+        s.status = "completed";
+        return {
+            output,
+            status: s.status,
+            artifacts: s.artifacts.slice()
+        };
+    } catch (e) {
+        s.messages.push({
+            role: "status",
+            text: signal.aborted ? "已停止本轮分析。" : "本次计算未完成。"
+        });
+        throw e;
+    }
+}
+
+return {sampleCSV,newAnalysisSession,currentAnalysisSession,selectAnalysisSession,listAnalysisSessions,loadAnalysisSession,deleteAnalysisSession,uploadAnalysisFile,deleteAnalysisFile,runGeneralAnalysis};
+};
+modules["harness/history.js"]=function(require){
+const { icon }=require("shared/dom.js");
+
+function renderHistory(root, rows, current, select, remove) {
+    root.replaceChildren();
+    if (!rows.length) root.innerHTML = '<p class="sidebar-empty">对话会保存在这里</p>';
+    for (const row of rows){
+        const item = document.createElement("div");
+        item.className = "session-row";
+        item.classList.toggle("selected", row.session_id === current);
+        const open = document.createElement("button");
+        open.type = "button";
+        open.className = "session-link";
+        open.textContent = row.latest_request || "新对话";
+        open.title = open.textContent;
+        open.addEventListener("click", ()=>select(row.session_id));
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "icon-button delete-session";
+        button.dataset.deleteSession = row.session_id;
+        button.setAttribute("aria-label", `删除对话：${open.textContent}`);
+        button.title = "删除对话";
+        button.innerHTML = icon("trash");
+        button.addEventListener("click", ()=>remove(row));
+        item.append(open, button);
+        root.append(item);
+    }
+}
+
+return {renderHistory};
+};
+modules["harness/turn.js"]=function(require){
+const { markdown }=require("shared/markdown.js");
+
+class AnalysisTurn {
+    root;
+    scroll;
+    details = document.createElement("details");
+    summary = document.createElement("summary");
+    log = document.createElement("div");
+    draft;
+    content = "";
+    itemId;
+    lastActivity = "";
+    constructor(root, scroll){
+        this.root = root;
+        this.scroll = scroll;
+        this.details.className = "activity";
+        this.details.open = true;
+        this.summary.textContent = "正在分析…";
+        this.log.className = "activity-log";
+        this.details.append(this.summary, this.log);
+        root.append(this.details);
+    }
+    body() {
+        if (!this.draft) {
+            const article = document.createElement("article");
+            article.className = "chat-message assistant";
+            this.draft = document.createElement("div");
+            this.draft.className = "message-content prose";
+            article.append(this.draft);
+            this.root.append(article);
+        }
+        return this.draft;
+    }
+    archive() {
+        if (this.draft) {
+            const article = this.draft.parentElement;
+            if (this.content.trim()) {
+                this.draft.className = "activity-text prose";
+                this.log.append(this.draft);
+            }
+            article.remove();
+        }
+        this.draft = undefined;
+        this.content = "";
+        this.itemId = undefined;
+        this.lastActivity = "";
+    }
+    accept(event) {
+        if ([
+            "model",
+            "format"
+        ].includes(event.phase || "") && event.status === "started") this.archive();
+        if (event.phase === "output" && event.text) {
+            if (this.content && this.itemId !== event.item_id) this.archive();
+            this.itemId = event.item_id;
+            this.content += event.text;
+            this.body().innerHTML = markdown(this.content);
+        }
+        if (event.phase === "tool" || event.phase === "review") {
+            if (event.phase === "tool" && event.status === "started") this.archive();
+            const action = event.phase === "review" ? "核对输入与输出行数" : `使用 ${event.tool || "分析工具"}`;
+            const state = {
+                started: "进行中",
+                completed: "完成",
+                accepted: "完成",
+                needs_work: "补充分析",
+                failed: "失败"
+            }[event.status || ""] || event.status || "";
+            const text = `${action} · ${state}`;
+            this.summary.textContent = text;
+            if (this.lastActivity !== text) {
+                const row = document.createElement("p");
+                row.className = "activity-step";
+                row.textContent = text;
+                this.log.append(row);
+                this.lastActivity = text;
+            }
+        }
+        this.scroll();
+    }
+    finish(output, status = "completed") {
+        if (output !== undefined) {
+            if (this.content.trim() && !output.trim().startsWith(this.content.trim())) this.archive();
+            this.body().innerHTML = markdown(output);
+        } else this.archive();
+        this.summary.textContent = status === "completed" ? "分析过程" : `分析过程 · ${status === "cancelled" ? "已停止" : status === "running" ? "进行中" : "本轮未完成"}`;
+        this.details.open = status !== "completed";
+        this.details.hidden = !this.log.childElementCount;
+        this.scroll();
+    }
+}
+
+return {AnalysisTurn};
+};
+modules["harness/files.js"]=function(require){
+const { el, icon }=require("shared/dom.js");
+
+class ConversationFiles {
+    remove;
+    uploads = [];
+    artifacts = [];
+    busy = false;
+    panel = el("#conversationFiles");
+    toggle = el("#toggleFiles");
+    constructor(remove){
+        this.remove = remove;
+        this.toggle.addEventListener("click", ()=>this.open(Boolean(this.panel.hidden), true));
+        el("#closeFiles").addEventListener("click", ()=>this.open(false, true));
+        el("#panelUploadButton").addEventListener("click", ()=>el("#uploadData").click());
+        el("#stopFileUpload").addEventListener("click", ()=>el("#stopHarness").click());
+        this.panel.addEventListener("keydown", (event)=>{
+            if (event.key === "Escape") this.open(false, true);
+        });
+        const wide = window.matchMedia("(min-width: 1100px)");
+        wide.addEventListener("change", (event)=>this.open(event.matches));
+        this.open(wide.matches);
+    }
+    open(value = true, focus = false) {
+        this.panel.hidden = !value;
+        el("#harnessView").classList.toggle("files-open", value);
+        this.toggle.setAttribute("aria-expanded", String(value));
+        if (focus) (value ? el("#closeFiles") : this.toggle).focus();
+    }
+    setBusy(value) {
+        this.busy = value;
+        this.panel.querySelectorAll(".delete-upload, #panelUploadButton").forEach((button)=>{
+            button.disabled = value;
+        });
+    }
+    setUploads(files) {
+        this.uploads = files;
+        this.render();
+    }
+    setArtifacts(files) {
+        this.artifacts = files || [];
+        this.render();
+    }
+    render() {
+        this.list(el("#harnessUploads"), this.uploads, true);
+        this.list(el("#harnessFiles"), this.artifacts, false);
+        el("#uploadsEmpty").hidden = this.uploads.length > 0;
+        el("#artifactsEmpty").hidden = this.artifacts.length > 0;
+        el("#uploadCount").textContent = String(this.uploads.length);
+        el("#artifactCount").textContent = String(this.artifacts.length);
+        el("#fileCount").textContent = String(this.uploads.length + this.artifacts.length);
+        this.setBusy(this.busy);
+    }
+    list(root, files, uploaded) {
+        root.replaceChildren();
+        root.hidden = !files.length;
+        for (const file of files){
+            const row = document.createElement("article");
+            row.className = `conversation-file ${uploaded ? "uploaded-file" : "generated-file"}`;
+            const heading = document.createElement("div");
+            heading.className = "conversation-file-heading";
+            const link = document.createElement("a");
+            link.className = "conversation-file-link";
+            link.href = file.path;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.title = `${uploaded ? "下载" : "打开"} ${file.name}`;
+            link.innerHTML = icon("file");
+            link.download = file.name;
+            const name = document.createElement("span");
+            name.textContent = file.name;
+            link.append(name);
+            heading.append(link);
+            if (uploaded) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "icon-button delete-upload";
+                button.title = `删除 ${file.name}`;
+                button.setAttribute("aria-label", `删除上传文件 ${file.name}`);
+                button.innerHTML = icon("trash");
+                button.addEventListener("click", ()=>this.remove(file));
+                heading.append(button);
+            }
+            const size = document.createElement("small");
+            size.className = "file-size";
+            size.textContent = file.size < 1024 ? `${file.size} B` : file.size < 1024 * 1024 ? `${Math.ceil(file.size / 1024)} KB` : `${(file.size / 1024 / 1024).toFixed(1)} MB`;
+            const path = document.createElement("code");
+            path.className = "file-path";
+            path.textContent = uploaded ? "本地输入" : "点击下载";
+            if (!uploaded && file.name.endsWith(".svg")) {
+                const preview = document.createElement("img");
+                preview.src = file.path;
+                preview.alt = "本轮读数趋势图";
+                preview.className = "chart-preview";
+                link.append(preview);
+                link.classList.add("with-preview");
+            }
+            row.append(heading, size, path);
+            root.append(row);
+        }
+    }
+}
+
+return {ConversationFiles};
+};
+modules["harness/view.js"]=function(require){
+const { currentAnalysisSession, listAnalysisSessions, loadAnalysisSession, newAnalysisSession, runGeneralAnalysis, selectAnalysisSession, deleteAnalysisSession, uploadAnalysisFile, deleteAnalysisFile }=require("analysis_chat.js");
+
+const { el, errorText, autoSize, notice }=require("shared/dom.js");
+
+const { markdown }=require("shared/markdown.js");
+
+const { renderHistory }=require("harness/history.js");
+
+const { ConversationFiles }=require("harness/files.js");
+
+const { AnalysisTurn }=require("harness/turn.js");
+
+class HarnessView {
+    show;
+    messages = el("#harnessMessages");
+    welcome = el("#harnessWelcome");
+    input = el("#harnessInput");
+    status = el("#harnessStatus");
+    files = new ConversationFiles((file)=>{
+        void this.deleteFile(file);
+    });
+    list = el("#sessionList");
+    active;
+    transfer;
+    deleting = false;
+    loading = false;
+    revision = 0;
+    constructor(show){
+        this.show = show;
+        el("#harnessForm").addEventListener("submit", (event)=>{
+            event.preventDefault();
+            void this.send();
+        });
+        this.input.addEventListener("input", ()=>autoSize(this.input));
+        this.input.addEventListener("keydown", (event)=>{
+            if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+                event.preventDefault();
+                void this.send();
+            }
+        });
+        el("#stopHarness").addEventListener("click", ()=>{
+            this.active?.abort();
+            this.transfer?.abort();
+        });
+        el("#newChat").addEventListener("click", ()=>{
+            if (this.isBusy()) return;
+            newAnalysisSession();
+            this.input.value = "";
+            autoSize(this.input);
+            if (matchMedia("(max-width: 1099px)").matches) this.files.open(false);
+            this.show();
+            void this.restore();
+        });
+        el("#refreshSessions").addEventListener("click", ()=>{
+            if (!this.active) void this.restore();
+        });
+        document.querySelectorAll("[data-question]").forEach((button)=>button.addEventListener("click", ()=>{
+                this.input.value = (button.dataset.question || "").replace(/\\n/g, "\n");
+                autoSize(this.input);
+                this.input.focus();
+            }));
+        el("#uploadDataButton").addEventListener("click", ()=>el("#uploadData").click());
+        el("#uploadData").addEventListener("change", ()=>{
+            void this.upload();
+        });
+        void this.restore();
+    }
+    isBusy() {
+        return Boolean(this.active || this.transfer) || this.loading || this.deleting;
+    }
+    busy() {
+        const value = this.isBusy();
+        el("#sendHarness").disabled = value;
+        el("#newChat").disabled = value;
+        el("#refreshSessions").disabled = value;
+        el("#uploadDataButton").disabled = value;
+        this.files.setBusy(value);
+        this.input.disabled = this.loading || this.deleting;
+        el("#sendHarness").hidden = Boolean(this.active || this.transfer);
+        el("#stopHarness").hidden = !this.active && !this.transfer;
+        el("#stopFileUpload").hidden = !this.transfer;
+        el("#stopHarness").setAttribute("aria-label", this.transfer ? "停止上传" : "停止回答");
+        this.messages.setAttribute("aria-busy", String(value));
+    }
+    add(role, text) {
+        this.welcome.hidden = true;
+        const message = document.createElement("article");
+        message.className = `chat-message ${role}`;
+        const body = document.createElement("div");
+        body.className = "message-content prose";
+        if (role === "user") body.textContent = text;
+        else body.innerHTML = markdown(text);
+        message.append(body);
+        this.messages.append(message);
+        this.scroll();
+        return body;
+    }
+    scroll() {
+        const scroller = el("#harnessScroll");
+        scroller.scrollTop = scroller.scrollHeight;
+    }
+    async refreshList() {
+        const rows = await listAnalysisSessions();
+        renderHistory(this.list, rows, currentAnalysisSession(), (id)=>{
+            if (this.isBusy()) {
+                notice(this.status, "请先等待当前操作完成或停止，再切换对话。");
+                return;
+            }
+            selectAnalysisSession(id);
+            this.input.value = "";
+            autoSize(this.input);
+            if (matchMedia("(max-width: 1099px)").matches) this.files.open(false);
+            this.show();
+            void this.restore();
+        }, (row)=>{
+            void this.deleteSession(row);
+        });
+    }
+    async deleteSession(row) {
+        if (this.isBusy()) {
+            notice(this.status, "请先等待当前操作完成或停止，再删除对话。");
+            return;
+        }
+        if (!window.confirm(`删除对话“${(row.latest_request || "新对话").slice(0, 80)}”？\n\n该对话的消息、上传数据、生成文件和会话记忆将一并删除，无法撤销。`)) return;
+        this.deleting = true;
+        this.busy();
+        try {
+            await deleteAnalysisSession(row.session_id);
+            if (row.session_id === currentAnalysisSession()) {
+                newAnalysisSession();
+                this.input.value = "";
+                autoSize(this.input);
+                await this.restore();
+            } else await this.refreshList();
+            notice(this.status, "对话及其文件已删除。");
+        } catch (error) {
+            notice(this.status, errorText(error), true);
+        } finally{
+            this.deleting = false;
+            this.busy();
+        }
+    }
+    fileNotice(text, error = false) {
+        notice(this.status, text, error);
+        notice(el("#filesStatus"), text, error);
+    }
+    async deleteFile(file) {
+        if (this.isBusy()) return;
+        if (!window.confirm(`删除上传文件“${file.name}”？\n\n仅删除当前对话中的上传副本，保留聊天记录和生成结果。删除后可重新上传同名文件。`)) return;
+        this.deleting = true;
+        this.busy();
+        try {
+            await deleteAnalysisFile(currentAnalysisSession(), file.name);
+            this.files.setUploads(this.files.uploads.filter((item)=>item.name !== file.name));
+            this.updateWelcome();
+            this.fileNotice(`已删除 ${file.name}，可以重新上传。`);
+        } catch (error) {
+            this.fileNotice(errorText(error), true);
+        } finally{
+            this.deleting = false;
+            this.busy();
+        }
+    }
+    updateWelcome() {
+        const active = this.files.uploads.at(-1);
+        el("#harnessWelcome p").textContent = active ? "当前数据 · " + active.name : "内置 24 小时模拟读数，可直接从下方选择问题。";
+    }
+    async upload() {
+        const picker = el("#uploadData"), files = Array.from(picker.files || []);
+        picker.value = "";
+        if (!files.length || this.isBusy()) return;
+        this.transfer = new AbortController();
+        this.busy();
+        this.files.open();
+        try {
+            for (const file of files){
+                this.fileNotice(`正在读取 ${file.name}…`);
+                const saved = await uploadAnalysisFile(currentAnalysisSession(), file, this.transfer.signal);
+                this.files.setUploads([
+                    ...this.files.uploads,
+                    saved
+                ]);
+                this.updateWelcome();
+            }
+            if (matchMedia("(max-width: 1099px)").matches) {
+                this.files.open(false);
+                this.input.focus({
+                    preventScroll: true
+                });
+            }
+            this.fileNotice("已载入 " + files[files.length - 1].name + "，请输入分析问题。");
+        } catch (error) {
+            this.fileNotice(this.transfer.signal.aborted ? "上传已停止，已完成的文件会保留。" : errorText(error), !this.transfer.signal.aborted);
+        } finally{
+            this.transfer = undefined;
+            this.busy();
+            void this.refreshList().catch((error)=>notice(this.status, errorText(error), true));
+        }
+    }
+    async restore() {
+        const revision = ++this.revision;
+        this.loading = true;
+        this.busy();
+        notice(this.status, "正在读取会话…");
+        notice(el("#filesStatus"), "");
+        try {
+            const conversation = await loadAnalysisSession();
+            if (revision !== this.revision) return;
+            this.messages.replaceChildren();
+            this.welcome.hidden = conversation.messages.length > 0;
+            for (const item of conversation.messages){
+                if (item.role === "assistant") {
+                    const turn = new AnalysisTurn(this.messages, ()=>this.scroll());
+                    for (const event of item.activity || [])turn.accept(event);
+                    turn.finish(item.text || undefined, item.status);
+                } else this.add(item.role === "status" ? "status-message" : item.role, item.text);
+            }
+            this.files.setArtifacts(conversation.artifacts);
+            this.files.setUploads(conversation.uploads || []);
+            this.updateWelcome();
+            notice(this.status, conversation.status === "running" ? "该会话正在运行，稍后刷新查看。" : "");
+            await this.refreshList();
+        } catch (error) {
+            notice(this.status, `会话读取失败：${errorText(error)}`, true);
+        } finally{
+            if (revision === this.revision) {
+                this.loading = false;
+                this.busy();
+            }
+        }
+    }
+    async send() {
+        const text = this.input.value.trim();
+        if (!text || this.isBusy()) return;
+        this.revision++;
+        this.active = new AbortController();
+        this.busy();
+        this.add("user", text);
+        this.input.value = "";
+        autoSize(this.input);
+        const turn = new AnalysisTurn(this.messages, ()=>this.scroll());
+        notice(this.status, "正在分析，可先输入下一条消息；本轮结束后可发送。");
+        try {
+            const result = await runGeneralAnalysis(text, {}, this.active.signal, (event)=>{
+                turn.accept(event);
+                if (event.phase === "review") {
+                    const messages = {
+                        started: "正文已生成，正在检查回答是否充分。可先输入下一条消息。",
+                        needs_work: "检查发现需要补充，正在继续分析。可先输入下一条消息。",
+                        accepted: "检查已通过，正在保存本轮结果。可先输入下一条消息。"
+                    };
+                    if (messages[event.status || ""]) notice(this.status, messages[event.status]);
+                }
+            });
+            turn.finish(result.output || "本轮没有返回文本结果。", result.status);
+            this.files.setArtifacts(result.artifacts);
+            notice(this.status, result.status === "completed" ? "" : "本轮仍有未解决事项，可继续补充信息。");
+        } catch (error) {
+            const stopped = this.active.signal.aborted;
+            turn.finish(undefined, stopped ? "cancelled" : "failed");
+            notice(this.status, stopped ? "已停止。会话与已生成文件会保留。" : errorText(error), !stopped);
+            this.add("status-message", this.status.textContent || "");
+            try {
+                this.files.setArtifacts((await loadAnalysisSession()).artifacts);
+            } catch  {}
+        } finally{
+            this.active = undefined;
+            this.busy();
+            this.input.focus();
+            void this.refreshList().catch((error)=>notice(this.status, `历史列表刷新失败：${errorText(error)}`, true));
+        }
+    }
+}
+
+return {HarnessView};
+};
+modules["main.js"]=function(require){
+const { download, icon, el }=require("shared/dom.js");
+
+const { HarnessView }=require("harness/view.js");
+
+const { sampleCSV }=require("analysis_chat.js");
+
+document.querySelectorAll("[data-icon]").forEach((node)=>node.innerHTML = icon(node.dataset.icon));
+const closeNav = ()=>document.body.classList.remove("sidebar-open");
+el("#sidebarToggle").addEventListener("click", ()=>document.body.classList.toggle(matchMedia("(max-width: 799px)").matches ? "sidebar-open" : "sidebar-collapsed"));
+el("#sidebarBackdrop").addEventListener("click", closeNav);
+el("[data-nav]").addEventListener("click", closeNav);
+el(".brand").addEventListener("click", closeNav);
+el("#about").addEventListener("click", ()=>el("#guide").showModal());
+el("#sample").addEventListener("click", ()=>download("synthetic.csv", sampleCSV));
+document.addEventListener("keydown", (event)=>{
+    if (event.key === "Escape") closeNav();
+});
+new HarnessView(closeNav);
+
+return {};
+};
+require("main.js");
+})();
+</script>
+</body></html>

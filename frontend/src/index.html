@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#ffffff">
+  <title>SHMAgent Harness · 离线演示</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%23222222'/%3E%3Cpath d='M8 24h5l4-13 6 19 4-10h5' stroke='white' fill='none' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#workspace">跳到主内容</a>
+  <button id="sidebarBackdrop" class="sidebar-backdrop" aria-label="关闭导航"></button>
+  <aside class="sidebar" aria-label="主导航">
+    <a class="brand" href="#harness" aria-label="SHMAgent Harness · 离线演示"><span class="brand-mark" data-icon="pulse" aria-hidden="true"></span><span class="brand-name">SHMAgent<span class="brand-caption">Harness</span></span></a>
+    <button id="newChat" class="new-chat"><span data-icon="plus"></span>新建对话<span class="shortcut">＋</span></button>
+    <nav class="primary-nav"><button data-nav="harness" class="active"><span data-icon="chat"></span><span>数据分析</span></button></nav>
+    <div class="history-heading"><span>最近对话</span><button id="refreshSessions" class="icon-button" aria-label="刷新会话列表" title="刷新会话列表"><span data-icon="refresh"></span></button></div>
+    <div id="sessionList" class="session-list"><p class="sidebar-empty">正在读取会话…</p></div>
+    <div class="sidebar-bottom"><span class="local-label"><i></i>离线演示 · 会话仅在本页保留</span></div>
+  </aside>
+  <main id="workspace" class="workspace chat-workspace" tabindex="-1">
+    <header class="app-header"><div><button id="sidebarToggle" class="icon-button" aria-label="切换侧边栏" title="切换侧边栏"><span data-icon="menu"></span></button><span id="viewTitle">数据工作台</span><span class="header-divider">/</span><span class="header-note">本地计算</span></div><div class="header-actions"><button class="model-select" id="about" type="button">演示说明</button><button id="toggleFiles" class="files-toggle" aria-label="查看对话文件" aria-controls="conversationFiles" aria-expanded="false"><span data-icon="file"></span><span>文件</span><span id="fileCount" class="file-count">0</span></button></div></header>
+    <section id="harnessView" data-view="harness" class="harness-view" aria-label="Harness 对话">
+      <div class="harness-chat">
+      <div id="harnessScroll" class="harness-scroll">
+        <div id="harnessWelcome" class="welcome"><div class="welcome-mark" data-icon="pulse"></div><h1>这段监测数据有什么变化？</h1><p>内置 24 小时模拟读数，可直接从下方选择问题。</p>
+          <div class="suggestions"><button data-question="检查数据质量，列出缺失的位置。"><span data-icon="file"></span>检查数据质量</button><button data-question="绘制趋势图，并说明峰值出现的时间。"><span data-icon="chart"></span>绘制趋势图</button><button data-question="找出异常变化，列出依据和需要复核的地方。"><span data-icon="pulse"></span>分析异常变化</button></div>
+        </div>
+        <div id="harnessMessages" class="chat-messages" role="log" aria-live="polite" aria-relevant="additions text"></div>
+      </div>
+      <div class="composer-dock">
+        <form id="harnessForm" class="chat-composer">
+          <label class="sr-only" for="harnessInput">分析问题</label>
+          <textarea id="harnessInput" rows="2" placeholder="输入“缺失”“趋势”或“异常”，也可添加 CSV…" autocomplete="off"></textarea>
+          <div class="composer-toolbar">
+            <input id="uploadData" type="file" accept=".csv,text/csv" multiple hidden aria-label="上传数据文件">
+            <button type="button" id="uploadDataButton" class="icon-button" aria-label="上传数据文件" title="在本机打开 CSV（最多 256 KiB）"><span data-icon="upload"></span></button>
+            <button type="button" id="sample" class="path-button">下载样例</button>
+            <span class="offline">离线计算</span>
+            <button id="sendHarness" type="submit" class="send-button" aria-label="发送消息" title="发送消息"><span data-icon="arrow"></span></button>
+            <button id="stopHarness" type="button" class="send-button" aria-label="停止回答" hidden><span data-icon="stop"></span></button>
+          </div>
+        </form>
+        <p id="harnessStatus" role="status" class="composer-status"></p><p class="composer-hint">Enter 发送 · Shift + Enter 换行 <span>本地规则计算 · 无模型调用</span></p>
+      </div>
+      </div>
+      <aside id="conversationFiles" class="conversation-files" aria-labelledby="filesTitle" hidden>
+        <header class="files-heading"><div><h2 id="filesTitle">对话文件</h2><p>当前对话的输入与结果</p></div><button id="closeFiles" class="icon-button" aria-label="关闭文件栏" title="返回对话"><span data-icon="close"></span></button></header>
+        <div class="files-scroll">
+          <section class="file-section" aria-labelledby="uploadsTitle"><div class="file-section-heading"><h3 id="uploadsTitle">本地数据 <span id="uploadCount">0</span></h3><button id="panelUploadButton" class="icon-button" aria-label="添加上传文件" title="上传数据文件"><span data-icon="plus"></span></button></div><p class="files-help">列名为 time,value。优先分析最近添加的 CSV。</p><div id="harnessUploads" class="conversation-file-list" hidden></div><p id="uploadsEmpty" class="files-empty">当前使用内置模拟样例</p></section>
+          <section class="file-section" aria-labelledby="artifactsTitle"><div class="file-section-heading"><h3 id="artifactsTitle">生成结果 <span id="artifactCount">0</span></h3></div><p class="files-help">点击文件名或图表下载。</p><div id="harnessFiles" class="conversation-file-list" hidden></div><p id="artifactsEmpty" class="files-empty">分析生成的图表和复核清单会显示在这里</p></section>
+        </div>
+        <p id="filesStatus" role="status" class="files-status"></p><button id="stopFileUpload" class="stop-file-upload" hidden>停止上传</button><p class="files-footer">文件只在本页处理，刷新即清空。</p>
+      </aside>
+    </section>
+    </main>
+<dialog id="guide"><h2>SHMAgent Harness</h2>
+<p>本页使用原项目的对话、历史、文件与分析进度界面。演示适配器在你的浏览器里计算统计量，不调用大模型或远程服务。</p>
+<p>先点「分析异常变化」并发送，再问「趋势」或「缺失」。在文件栏可下载自动生成的复核清单与图表。</p>
+<p>支持 UTF-8 双列 CSV，首行为 time,value。时间列须唯一且非空，数值列可留空，按文件中的行顺序绘图。最多 1,000 行、256 KiB。建议使用合成数据。</p>
+<p>关闭或刷新会清空本页临时会话和文件。异常标记只用于筛查，不推断结构安全。</p>
+<form method="dialog"><button>开始体验</button></form></dialog><script src="main.js" type="module"></script>
+</body></html>
