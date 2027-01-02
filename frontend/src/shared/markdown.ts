@@ -1,36 +1,32 @@
-import { escape } from "./dom.js";
+import { escape } from "./dom.ts";
+import { reportLines } from "../harness/history.ts";
+import { recipe } from "../harness/turn.ts";
+import { series } from "../analysis_chat.ts";
 
-function inline(text: string): string {
-  return escape(text).replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+declare const __PYTHON_SOURCE__: string;
+
+export function reportHTML(s, t, svg) {
+  const title = "SHMAgent 2.0 · 监测分析报告";
+  return (
+    '<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\';style-src \'unsafe-inline\'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
+    title +
+    "</title><style>body{font:16px/1.7 system-ui,sans-serif;color:#163347;max-width:800px;margin:3em auto;padding:0 5%}h1{font-size:24px;border-bottom:3px solid #07867d;padding-bottom:15px}h2{font-size:17px;margin:20px 0 0;color:#08786c}p{white-space:pre-wrap;margin:.3em 0;overflow-wrap:anywhere}svg{width:100%;max-height:370px}section,svg{break-inside:avoid}</style><h1>" +
+    title +
+    "</h1>" +
+    svg +
+    reportLines(s, t)
+      .map(([a, b]) => "<section><h2>" + escape(a) + "</h2><p>" + escape(b) + "</p></section>")
+      .join("") +
+    "</html>"
+  );
 }
-
-// Only supported Markdown constructs become HTML; all source content is escaped.
-export function markdown(text: string): string {
-  const lines = text.split(/\r?\n/), html: string[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (line.startsWith("```")) {
-      const code: string[] = [];
-      while (++i < lines.length && !lines[i].startsWith("```")) code.push(lines[i]);
-      html.push(`<pre><code>${escape(code.join("\n"))}</code></pre>`);
-    } else if (/^\s*\|/.test(line) && /^\s*\|?\s*:?-{3}/.test(lines[i + 1] || "")) {
-      const cells = (row: string) => row.trim().replace(/^\||\|$/g, "").split("|");
-      const head = cells(line).map(c => `<th>${inline(c.trim())}</th>`).join("");
-      const rows: string[] = []; i++;
-      while (i + 1 < lines.length && /^\s*\|/.test(lines[i + 1])) rows.push(`<tr>${cells(lines[++i]).map(c => `<td>${inline(c.trim())}</td>`).join("")}</tr>`);
-      html.push(`<div class="table-scroll"><table><thead><tr>${head}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`);
-    } else if (/^#{1,6}\s/.test(line)) {
-      const level = Math.min(line.match(/^#+/)![0].length + 1, 6);
-      html.push(`<h${level}>${inline(line.replace(/^#+\s/, ""))}</h${level}>`);
-    } else if (/^\s*([-*]|\d+\.)\s/.test(line)) {
-      const ordered = /^\s*\d/.test(line), items = [line];
-      while (i + 1 < lines.length && /^\s*([-*]|\d+\.)\s/.test(lines[i + 1])) items.push(lines[++i]);
-      const tag = ordered ? "ol" : "ul";
-      html.push(`<${tag}>${items.map(item => `<li>${inline(item.replace(/^\s*([-*]|\d+\.)\s/, ""))}</li>`).join("")}</${tag}>`);
-    } else if (line.startsWith("> ")) html.push(`<blockquote>${inline(line.slice(2))}</blockquote>`);
-    else if (line.trim()) html.push(`<p>${inline(line)}</p>`);
-  }
-  return html.join("");
+export function pythonSource(s, t) {
+  const payload = JSON.stringify(recipe(series(s.data, t.p), t.p));
+  // Only numeric arrays and the configured multiplier, never free text, are embedded.
+  return (
+    __PYTHON_SOURCE__.split("if __name__")[0] +
+    "data = json.loads('" +
+    payload +
+    "')\nprint(json.dumps(verify(data), indent=2))\n"
+  );
 }

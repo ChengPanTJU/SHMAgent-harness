@@ -1,185 +1,172 @@
-import { currentAnalysisSession, listAnalysisSessions, loadAnalysisSession, newAnalysisSession, runGeneralAnalysis, selectAnalysisSession, deleteAnalysisSession, uploadAnalysisFile, deleteAnalysisFile, type ConversationSummary, type UploadedFile } from "../analysis_chat.js";
-import { el, errorText, autoSize, notice } from "../shared/dom.js";
-import { markdown } from "../shared/markdown.js";
+import { escape, icon } from "../shared/dom.ts";
+import { fmt, series, describe, labels } from "../analysis_chat.ts";
+import { cases } from "./files.ts";
+import { latest, sessions, evidence } from "./history.ts";
+import { reportLines } from "./history.ts";
+import { graph } from "../chart.ts";
 
-import { renderHistory } from "./history.js";
-import { ConversationFiles } from "./files.js";
-import { AnalysisTurn } from "./turn.js";
-
-export class HarnessView {
-  private messages = el("#harnessMessages");
-  private welcome = el("#harnessWelcome");
-  private input = el<HTMLTextAreaElement>("#harnessInput");
-  private status = el("#harnessStatus");
-  private files = new ConversationFiles(file => { void this.deleteFile(file); });
-  private list = el("#sessionList");
-  private active?: AbortController;
-  private transfer?: AbortController;
-  private deleting = false;
-  private loading = false;
-  private revision = 0;
-
-  constructor(private show: () => void) {
-    el("#harnessForm").addEventListener("submit", event => { event.preventDefault(); void this.send(); });
-    this.input.addEventListener("input", () => autoSize(this.input));
-    this.input.addEventListener("keydown", event => {
-      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); void this.send(); }
-    });
-    el("#stopHarness").addEventListener("click", () => { this.active?.abort(); this.transfer?.abort(); });
-    el("#newChat").addEventListener("click", () => { if (this.isBusy()) return; newAnalysisSession(); this.input.value = ""; autoSize(this.input); if (matchMedia("(max-width: 1099px)").matches) this.files.open(false); this.show(); void this.restore(); });
-    el("#refreshSessions").addEventListener("click", () => { if (!this.active) void this.restore(); });
-    document.querySelectorAll<HTMLButtonElement>("[data-question]").forEach(button => button.addEventListener("click", () => {
-      this.input.value = (button.dataset.question || "").replace(/\\n/g, "\n"); autoSize(this.input); this.input.focus();
-    }));
-    el("#uploadDataButton").addEventListener("click", () => el<HTMLInputElement>("#uploadData").click());
-    el("#uploadData").addEventListener("change", () => { void this.upload(); });
-    void this.restore();
-  }
-
-  private isBusy(): boolean { return Boolean(this.active || this.transfer) || this.loading || this.deleting; }
-  private busy(): void {
-    const value = this.isBusy();
-    el<HTMLButtonElement>("#sendHarness").disabled = value;
-    el<HTMLButtonElement>("#newChat").disabled = value;
-    el<HTMLButtonElement>("#refreshSessions").disabled = value;
-    el<HTMLButtonElement>("#uploadDataButton").disabled = value;
-    this.files.setBusy(value);
-    // Drafting the next message does not mutate the running conversation.
-    // Sending and switching sessions still wait for the current turn to finish.
-    this.input.disabled = this.loading || this.deleting;
-    el("#sendHarness").hidden = Boolean(this.active || this.transfer);
-    el("#stopHarness").hidden = !this.active && !this.transfer;
-    el("#stopFileUpload").hidden = !this.transfer;
-    el("#stopHarness").setAttribute("aria-label", this.transfer ? "停止上传" : "停止回答");
-    this.messages.setAttribute("aria-busy", String(value));
-  }
-
-  private add(role: string, text: string): HTMLElement {
-    this.welcome.hidden = true;
-    const message = document.createElement("article"); message.className = `chat-message ${role}`;
-    const body = document.createElement("div"); body.className = "message-content prose";
-    if (role === "user") body.textContent = text; else body.innerHTML = markdown(text);
-    message.append(body); this.messages.append(message); this.scroll(); return body;
-  }
-
-  private scroll(): void {
-    const scroller = el("#harnessScroll"); scroller.scrollTop = scroller.scrollHeight;
-  }
-
-  async refreshList(): Promise<void> {
-    const rows = await listAnalysisSessions();
-    renderHistory(this.list, rows, currentAnalysisSession(), id => {
-      if (this.isBusy()) { notice(this.status, "请先等待当前操作完成或停止，再切换对话。"); return; }
-      selectAnalysisSession(id); this.input.value = ""; autoSize(this.input); if (matchMedia("(max-width: 1099px)").matches) this.files.open(false); this.show(); void this.restore();
-    }, row => { void this.deleteSession(row); });
-  }
-
-  private async deleteSession(row: ConversationSummary): Promise<void> {
-    if (this.isBusy()) { notice(this.status, "请先等待当前操作完成或停止，再删除对话。"); return; }
-    if (!window.confirm(`删除对话“${(row.latest_request || "新对话").slice(0, 80)}”？\n\n该对话的消息、上传数据、生成文件和会话记忆将一并删除，无法撤销。`)) return;
-    this.deleting = true; this.busy();
-    try {
-      await deleteAnalysisSession(row.session_id);
-      if (row.session_id === currentAnalysisSession()) {
-        newAnalysisSession(); this.input.value = ""; autoSize(this.input); await this.restore();
-      } else await this.refreshList();
-      notice(this.status, "对话及其文件已删除。");
-    } catch (error) { notice(this.status, errorText(error), true); }
-    finally { this.deleting = false; this.busy(); }
-  }
-
-  private fileNotice(text: string, error = false): void {
-    notice(this.status, text, error); notice(el("#filesStatus"), text, error);
-  }
-  private async deleteFile(file: UploadedFile): Promise<void> {
-    if (this.isBusy()) return;
-    if (!window.confirm(`删除上传文件“${file.name}”？\n\n仅删除当前对话中的上传副本，保留聊天记录和生成结果。删除后可重新上传同名文件。`)) return;
-    this.deleting = true; this.busy();
-    try {
-      await deleteAnalysisFile(currentAnalysisSession(), file.name);
-      this.files.setUploads(this.files.uploads.filter(item => item.name !== file.name));
-      this.updateWelcome();
-      this.fileNotice(`已删除 ${file.name}，可以重新上传。`);
-    } catch (error) { this.fileNotice(errorText(error), true); }
-    finally { this.deleting = false; this.busy(); }
-  }
-  private updateWelcome():void {
-    const active=this.files.uploads.at(-1);
-    el("#harnessWelcome p").textContent=active ? "当前数据 · "+active.name : "内置 24 小时模拟读数，可直接从下方选择问题。";
-  }
-  private async upload(): Promise<void> {
-    const picker = el<HTMLInputElement>("#uploadData"), files = Array.from(picker.files || []);
-    picker.value = ""; if (!files.length || this.isBusy()) return;
-    this.transfer = new AbortController(); this.busy(); this.files.open();
-    try {
-      for (const file of files) {
-        this.fileNotice(`正在读取 ${file.name}…`);
-        const saved = await uploadAnalysisFile(currentAnalysisSession(), file, this.transfer.signal);
-        this.files.setUploads([...this.files.uploads, saved]);
-        this.updateWelcome();
-      }
-      if (matchMedia("(max-width: 1099px)").matches) {
-        this.files.open(false);
-        this.input.focus({preventScroll:true});
-      }
-      this.fileNotice("已载入 " + files[files.length-1].name + "，请输入分析问题。");
-    } catch (error) { this.fileNotice(this.transfer.signal.aborted ? "上传已停止，已完成的文件会保留。" : errorText(error), !this.transfer.signal.aborted); }
-    finally { this.transfer = undefined; this.busy(); void this.refreshList().catch(error => notice(this.status, errorText(error), true)); }
-  }
-
-  async restore(): Promise<void> {
-    const revision = ++this.revision;
-    this.loading = true; this.busy(); notice(this.status, "正在读取会话…");
-    notice(el("#filesStatus"), "");
-    try {
-      const conversation = await loadAnalysisSession();
-      if (revision !== this.revision) return;
-      this.messages.replaceChildren(); this.welcome.hidden = conversation.messages.length > 0;
-      for (const item of conversation.messages) {
-        if (item.role === "assistant") {
-          const turn = new AnalysisTurn(this.messages, () => this.scroll());
-          for (const event of item.activity || []) turn.accept(event);
-          turn.finish(item.text || undefined, item.status);
-        } else this.add(item.role === "status" ? "status-message" : item.role, item.text);
-      }
-      this.files.setArtifacts(conversation.artifacts);
-      this.files.setUploads(conversation.uploads || []);
-      this.updateWelcome();
-      notice(this.status, conversation.status === "running" ? "该会话正在运行，稍后刷新查看。" : "");
-      await this.refreshList();
-    } catch (error) { notice(this.status, `会话读取失败：${errorText(error)}`, true); }
-    finally { if (revision === this.revision) { this.loading = false; this.busy(); } }
-  }
-
-  private async send(): Promise<void> {
-    const text = this.input.value.trim(); if (!text || this.isBusy()) return;
-    this.revision++; this.active = new AbortController(); this.busy();
-    this.add("user", text); this.input.value = ""; autoSize(this.input);
-    const turn = new AnalysisTurn(this.messages, () => this.scroll());
-    notice(this.status, "正在分析，可先输入下一条消息；本轮结束后可发送。");
-    try {
-      const result = await runGeneralAnalysis(text, {}, this.active.signal, event => {
-        turn.accept(event);
-        if (event.phase === "review") {
-          const messages: Record<string, string> = {
-            started: "正文已生成，正在检查回答是否充分。可先输入下一条消息。",
-            needs_work: "检查发现需要补充，正在继续分析。可先输入下一条消息。",
-            accepted: "检查已通过，正在保存本轮结果。可先输入下一条消息。",
-          };
-          if (messages[event.status || ""]) notice(this.status, messages[event.status!]);
-        }
-      });
-      turn.finish(result.output || "本轮没有返回文本结果。", result.status);
-      this.files.setArtifacts(result.artifacts); notice(this.status, result.status === "completed" ? "" : "本轮仍有未解决事项，可继续补充信息。");
-    } catch (error) {
-      const stopped = this.active.signal.aborted;
-      turn.finish(undefined, stopped ? "cancelled" : "failed");
-      notice(this.status, stopped ? "已停止。会话与已生成文件会保留。" : errorText(error), !stopped);
-      this.add("status-message", this.status.textContent || "");
-      try { this.files.setArtifacts((await loadAnalysisSession()).artifacts); } catch { /* Show the original request error. */ }
-    } finally {
-      this.active = undefined; this.busy(); this.input.focus();
-      void this.refreshList().catch(error => notice(this.status, `历史列表刷新失败：${errorText(error)}`, true));
-    }
-  }
+const e = escape;
+export function btn(action, word, id: string | number = "", cls = "", ico = "") {
+  return `<button class="${cls}" data-act="${action}" data-id="${e(id)}">${ico ? icon(ico) : ""}${e(word)}</button>`;
+}
+export const starters = {
+  day: [
+    ["pulse", "定位异常变化", "找出异常变化，列出判断依据并检查邻近读数。"],
+    ["shield", "检查数据质量", "帮我检查数据质量、缺失位置和有效样本量。"],
+    ["chart", "比较前后趋势", "比较前后半段均值，分析趋势与峰值。"],
+  ],
+  week: [
+    ["chart", "分析一周变化", "长期分析，检查数据质量、趋势和温度影响。"],
+    ["pulse", "排查环境因素", "温度能否解释应变趋势？查看回归残差。"],
+    ["grid", "对照两个测点", "分析应变 A 和应变 B 的相关性，比较前后均值。"],
+  ],
+  event: [
+    ["pulse", "分析事件响应", "对比振动事件前、中、后的均方根，分析主频。"],
+    ["chart", "查看频谱", "计算加速度 A 的主频和峰值。"],
+    ["grid", "对比双通道", "比较加速度 A 与加速度 B 的同步相关性。"],
+  ],
+  custom: [
+    ["shield", "检查数据质量", "检查数据质量、有效样本量和缺失位置。"],
+    ["pulse", "定位异常变化", "筛查异常并检查邻近读数。"],
+    ["chart", "分析时序变化", "计算总体趋势和前后半段均值。"],
+  ],
+};
+export function welcome(s) {
+  const copy = {
+    day: ["这组数据有什么变化？", "从一天的模拟读数开始，沿着异常点继续追问。"],
+    week: ["温度能解释这次变化吗？", "对照两路应变与温度记录，检查一周的变化。"],
+    event: ["振动集中在哪个时段？", "从 12 秒双通道信号中提取事件响应和主频。"],
+    custom: ["从哪一项开始分析？", "文件保存在本页。可在数据视图切换通道与区间。"],
+  };
+  const [title, subtitle] = copy[s.mode];
+  return `<div class="welcome"><div class="introLogo">${icon("pulse")}</div>
+ <h1>${title}</h1><p>${subtitle}</p><div class="starts">${starters[s.mode].map(([ic, label, desc], i) => `<button data-act="start" data-id="${i}"><span class="square c${i}">${icon(ic)}</span><span><b>${label}</b><small>${desc}</small></span>${icon("go")}</button>`).join("")}</div>
+ <div class="examples">${btn("cases", "切换示例数据", "", "link", "db")}${btn("help", "可以问什么？", "", "link", "help")}</div></div>`;
+}
+export function stepList(t) {
+  return `<ol class="steps">${t.trace.map((x) => `<li class="${x.flag}"><b>${e(x.label)}</b><span>${x.ms} ms</span><p>${e(x.note)}</p></li>`).join("")}</ol>`;
+}
+export function turnHTML(s, t, i) {
+  const { d, p, v } = evidence(s, t),
+    last = s.selected === i,
+    cl = t.parts.some((x) => !x.ok) || t.modelError ? "warn" : "ok";
+  const follow = [];
+  if (v.n > 1 && v.top >= 0 && !p.drop.length) follow.push("排除刚才的峰值，重算均值和样本量");
+  if (p.drop.length || p.confirmed.length) follow.push("恢复原始数据，重新分析异常");
+  if (s.mode === "week" && !p.tools.includes("model")) follow.push("温度能解释这个变化吗？做回归分析");
+  if (s.mode === "event" && !p.tools.includes("spectrum")) follow.push("查看主频");
+  if (!p.tools.includes("compare") && v.n > 1) follow.push("比较前后半段的均值");
+  if (!p.tools.includes("outlier") && s.mode === "day") follow.push("重新检查异常与缺失");
+  const part = (x) =>
+    `<div class="finding"><b>${e(x.headline)}</b><p>${e(x.detail)}</p>${
+      x.marks.length
+        ? `<div class="marks">${x.marks
+            .slice(0, 4)
+            .map((j) => btn("evidence", d.t[j], i + "-" + j, "stamp"))
+            .join("")}</div>`
+        : ""
+    }</div>`;
+  return `<article id="turn${i}" class="turn ${last ? "current" : ""}"><div class="query">${e(t.q)}</div>
+ <div class="speaker"><span>${icon("pulse")}</span><b>SHMAgent</b><small>${e(t.meta?.name || "本地分析")} · ${e(d.label)}</small></div>
+ <details class="process"><summary>${icon("chevron")}分析过程<span class="${cl}">${t.trace.length} 步 · ${t.ms} ms</span></summary>${stepList(t)}</details>
+ ${t.modelError ? '<p class="warning">未采用模型计划，本轮使用本地规则。</p>' : ""}
+ ${t.change ? `<p class="change">${e(t.change)}${v.excluded && Number.isFinite(t.previous) && t.change.startsWith("排除") ? " · 调整前均值 " + fmt(t.previous) : ""}</p>` : ""}
+ ${t.answer ? `<p class="simple">${e(t.answer)}</p>` : t.parts.map(part).join("")}
+ <div class="tools">${btn("restoreTurn", last ? "查看报告" : "回看本轮", i, "link", "file")}${btn("feedback", t.feedback ? "已反馈" : "反馈", i, "link", "chat")}${btn("turnFiles", "导出", i, "link", "down")}</div>
+ ${t.feedback ? `<p class="remark">${e(t.feedback)}</p>` : ""}
+ ${
+   last
+     ? `<div class="follow">${follow
+         .slice(0, 2)
+         .map((q) => btn("follow", q, q))
+         .join("")}</div>`
+     : ""
+ }</article>`;
+}
+export function options(data, id, skip = "") {
+  return data
+    .filter((d) => d.id !== skip)
+    .map(
+      (d) =>
+        `<option value="${e(d.id)}" ${id === d.id ? "selected" : ""}>${e(d.label)}${d.unit ? " · " + d.unit : ""}${!d.synthetic ? " / " + e(d.file) : ""}</option>`,
+    )
+    .join("");
+}
+export function rowTable(s, focus, page, v) {
+  const p = s.p,
+    d = series(s.data, p),
+    start = Math.floor(Math.max(0, focus >= p.lo ? focus - p.lo : page * 8) / 8) * 8,
+    n = v.rows.length;
+  const review = new Set(v.review),
+    marks = new Set(p.confirmed),
+    blocked = new Set(p.drop);
+  const table = v.rows
+    .slice(start, start + 8)
+    .map((i) => {
+      const [label, cls] = blocked.has(i)
+        ? ["已排除", "muted"]
+        : marks.has(i)
+          ? ["已确认", "ok"]
+          : review.has(i)
+            ? ["待复核", "hot"]
+            : d.y[i] == null
+              ? ["缺失", "muted"]
+              : ["有效", "ok"];
+      return `<tr class="${i === focus ? "active" : ""}"><td>${btn("point", d.t[i], i, "timeLink")}</td><td>${fmt(d.y[i], 4)}</td><td><span class="tag ${cls}">${label}</span></td><td>${d.y[i] != null ? btn("judge", "复核", i, "link") : ""}</td></tr>`;
+    })
+    .join("");
+  return `<div class="card readings"><div class="subhead"><b>原始读数</b><div>${btn("prevPoint", "待复核 " + v.review.length, "", "link")}${btn("missing", "缺失 " + v.missing.length, "", "link")}</div></div>
+ <table><thead><tr><th>时间</th><th>读数${d.unit ? " / " + d.unit : ""}</th><th>状态</th><th>操作</th></tr></thead><tbody>${table}</tbody></table>
+ <div class="pager"><span>${start + 1} – ${Math.min(start + 8, n)} / ${n}</span>${btn("page", "上页", Math.max(0, start / 8 - 1), "link")}${btn("page", "下页", Math.min(Math.ceil(n / 8) - 1, start / 8 + 1), "link")}</div></div>`;
+}
+export function chartPane(s, ui) {
+  const { data, p } = s,
+    d = series(data, p),
+    v = describe(d, p),
+    b = data.find((z) => z.id === p.b);
+  const stat = (label, value, cls = "") =>
+    `<div><span>${label}</span><strong class="${cls}">${value}</strong></div>`;
+  const window = p.lo !== 0 || p.hi !== d.y.length - 1;
+  const shown = ui.focus >= p.lo && ui.focus <= p.hi;
+  return `<div class="card data">
+ <div class="subhead"><label class="sel"><i>${icon("db")}</i><select aria-label="主通道" id="primary">${options(data, p.a)}</select></label>${btn("window", "分析范围", "", "link", "settings")}</div>
+ <div class="fileLabel">${e(d.file)} · ${d.synthetic ? "模拟数据" : "本地 CSV"} · ${v.rows.length} 条记录</div>
+ <div class="stats">${stat("有效样本", v.n)}${stat("平均值", fmt(v.mean))}${stat("峰值", fmt(v.max))}${stat("待复核", v.review.length, v.review.length ? "orange" : "")}</div>
+ <div class="plot" id="plot">${graph(data, p, ui.focus, ui.overlay)}<output hidden id="hover"></output></div>
+ <div class="legend"><span>${e(d.label)}</span>${b ? btn("overlay", ui.overlay ? "隐藏对照" : "叠加 " + b.label, "", "link") : ""}<span>待复核</span><span>缺失</span></div>
+ ${b && ui.overlay ? `<p class="muted note">紫线为 ${e(b.label)}，独立缩放。纵轴对应主通道。</p>` : ""}
+ <div class="rangeFoot"><span>${shown ? e(d.t[ui.focus]) + "　" + fmt(d.y[ui.focus], 4) : e(d.t[p.lo]) + " – " + e(d.t[p.hi])}</span>${shown ? btn("judge", "复核此点", ui.focus, "link") : window ? btn("resetRange", "恢复全段", "", "link") : "<small>点选读数 · 拖动框选</small>"}</div>
+ </div>${rowTable(s, ui.focus, ui.page, v)}`;
+}
+export function resultPane(s, what) {
+  const t = latest(s);
+  if (!t)
+    return `<div class="empty">${icon("file")}<h3>还没有分析结果</h3><p>运行一项分析后，可查看证据、报告和每一步的运行记录。</p>${btn("start", "运行首个示例", 0, "pill accent", "go")}</div>`;
+  const tabs = s.turns
+    .map(
+      (x, i) =>
+        `<option value="${i}" ${t === x ? "selected" : ""}>第 ${i + 1} 轮 · ${e(x.q.slice(0, 24))}</option>`,
+    )
+    .join("");
+  return `<div class="card report"><label class="sel"><select id="record" aria-label="选择分析轮次">${tabs}</select></label>
+ ${
+   what === "trace"
+     ? `<h2>本轮执行记录</h2><p class="muted">${e(t.meta?.name || "本地规则")} · ${t.ms} ms ${t.meta?.input ? " · 输入 / 输出 " + t.meta.input + " / " + t.meta.output + " tokens" : ""}</p>${stepList(t)}${btn("rerun", "按本轮参数重新运行", "", "pill", "refresh")}`
+     : `<div class="subhead"><h2>综合报告</h2>${btn("files", "导出报告", "", "link", "down")}</div>${reportLines(
+         s,
+         t,
+       )
+         .map(([k, v]) => `<section><b>${e(k)}</b><p>${e(v)}</p></section>`)
+         .join("")}`
+ }
+ </div>`;
+}
+export function recents(s) {
+  return sessions
+    .slice(0, 16)
+    .map(
+      (h) =>
+        `<div class="recent ${h === s ? "active" : ""}">${btn("session", h.title, h.id, "", "chat")}<button class="iconbtn" aria-label="删除对话" data-act="del" data-id="${h.id}">${icon("trash")}</button></div>`,
+    )
+    .join("");
 }
